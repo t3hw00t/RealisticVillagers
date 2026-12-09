@@ -91,9 +91,6 @@ public class ChestHandler extends SimplePacketListenerAbstract {
         Vector3i pos = blockAction.getBlockPosition();
         Location location = new Location(world, pos.x, pos.y, pos.z);
 
-        Block block = world.getBlockAt(location);
-        if (block.getType() != Material.CHEST) return;
-
         Vector vector = location.toVector();
 
         ChestManager chestManager = plugin.getChestManager();
@@ -101,6 +98,22 @@ public class ChestHandler extends SimplePacketListenerAbstract {
             event.setCancelled(true);
         }
 
+        Runnable cleanup = () -> cleanupViewers(location);
+        if (Bukkit.isPrimaryThread()) {
+            cleanup.run();
+        } else {
+            Bukkit.getScheduler().runTask(plugin, cleanup);
+        }
+    }
+
+    private void cleanupViewers(@NotNull Location location) {
+        World world = location.getWorld();
+        if (world == null || !world.isChunkLoaded(location.getBlockX() >> 4, location.getBlockZ() >> 4)) return;
+
+        Block block = world.getBlockAt(location);
+        if (block.getType() != Material.CHEST) return;
+
+        Vector vector = location.toVector();
         Map<Vector, Set<UUID>> playerChests = plugin.getChestManager().getPlayerChests();
 
         Set<UUID> viewers = playerChests.get(vector);
